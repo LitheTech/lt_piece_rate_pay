@@ -39,6 +39,8 @@ class DailyProduction(Document):
     # MAIN VALIDATE
     # =========================================================
     def validate(self):
+        self.validate_duplicate_in_parent()
+
         if not self.need_update:
             self.sync_latest_done_quantity()
 
@@ -52,6 +54,27 @@ class DailyProduction(Document):
         if self.is_subcontracted!=1:
             self.total_rows_amount()
         self.validate_process_hierarchy()
+
+    def validate_duplicate_in_parent(self):
+        seen_pairs = set()
+
+        for row in self.get("daily_production_colors", []):
+            style = (row.style or "").strip()
+            color = (row.color or "").strip()
+
+            if not style or not color:
+                continue
+
+            pair = (style.lower(), color.lower())
+
+            if pair in seen_pairs:
+                frappe.throw(_(
+                    "❌ <b>Duplicate Entry (Row #{0})</b><br><br>"
+                    "<b>Style:</b> {1} | <b>Color:</b> {2}<br><br>"
+                    "A row with this <b>Style</b> and <b>Color</b> already exists in <b>Daily Production Colors</b>."
+                ).format(row.idx, row.style, row.color))
+
+            seen_pairs.add(pair)
 
     # =========================================================
     # TOTAL CALCULATION
