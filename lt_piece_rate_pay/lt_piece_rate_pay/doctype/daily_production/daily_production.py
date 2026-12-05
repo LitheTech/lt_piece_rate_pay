@@ -56,7 +56,7 @@ class DailyProduction(Document):
         self.validate_process_hierarchy()
 
     def validate_duplicate_in_parent(self):
-        seen_pairs = set()
+        seen_pairs = {}
 
         for row in self.get("daily_production_colors", []):
             style = (row.style or "").strip()
@@ -68,13 +68,14 @@ class DailyProduction(Document):
             pair = (style.lower(), color.lower())
 
             if pair in seen_pairs:
+                first_row_idx = seen_pairs[pair]
                 frappe.throw(_(
-                    "❌ <b>Duplicate Entry (Row #{0})</b><br><br>"
-                    "<b>Style:</b> {1} | <b>Color:</b> {2}<br><br>"
-                    "A row with this <b>Style</b> and <b>Color</b> already exists in <b>Daily Production Colors</b>."
-                ).format(row.idx, row.style, row.color))
+                    "❌ <b>Duplicate Entry (Row #{0} &amp; Row #{1})</b><br><br>"
+                    "<b>Style:</b> {2} | <b>Color:</b> {3}<br><br>"
+                    "Row #{1} duplicates Row #{0} in <b>Daily Production Colors</b>."
+                ).format(first_row_idx, row.idx, row.style, row.color))
 
-            seen_pairs.add(pair)
+            seen_pairs[pair] = row.idx
 
     # =========================================================
     # TOTAL CALCULATION
