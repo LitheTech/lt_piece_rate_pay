@@ -95,7 +95,104 @@ frappe.ui.form.on("Daily Production", {
         });
 
         frm.refresh_field("daily_production_details");
-    }
+    },
+
+	validate(frm) {
+		if (frm._skip_bill_qty_confirm) {
+			frm._skip_bill_qty_confirm = false;
+			return;
+		}
+
+		const bill_qty = flt(frm.doc.bill_quantity);
+		const details = frm.doc.daily_production_details || [];
+		const mismatches = [];
+		let under_quantity = 1;
+
+		if (cint(frm.doc.has_sub_process) === 1) {
+			// Group quantities by process_name when Has Sub Process is enabled
+			const process_totals = {};
+
+			details.forEach((row) => {
+				const proc = (row.process_name || __("Unnamed Process")).trim();
+				process_totals[proc] = flt(process_totals[proc]) + flt(row.quantity);
+			});
+
+			const entries = Object.entries(process_totals);
+
+			entries.forEach(([proc, qty]) => {
+				if (flt(qty, 3) < flt(bill_qty, 3)) {
+					mismatches.push(
+						__(
+							"• <b>{0}</b>: Details Qty <b>{1}</b> is <b>less than</b> Bill Qty <b>{2}</b> (Under by <b>{3}</b>)",
+							[proc, qty, bill_qty, flt(bill_qty - qty, 3)]
+						)
+					);
+				} else if (flt(qty, 3) > flt(bill_qty, 3)) {
+					mismatches.push(
+						__(
+							"• <b>{0}</b>: Details Qty <b>{1}</b> is <b>greater than</b> Bill Qty <b>{2}</b> (Over by <b>{3}</b>)",
+							[proc, qty, bill_qty, flt(qty - bill_qty, 3)]
+						)
+					);
+				}
+			});
+
+			if (
+				flt(bill_qty, 3) > 0 &&
+				entries.length > 0 &&
+				entries.every(([, qty]) => flt(qty, 3) === flt(bill_qty, 3))
+			) {
+				under_quantity = 0;
+			}
+		} else {
+			// Compare total quantity across all child rows when Has Sub Process is off
+			const total_qty = details.reduce((sum, row) => sum + flt(row.quantity), 0);
+
+			if (flt(total_qty, 3) < flt(bill_qty, 3)) {
+				mismatches.push(
+					__(
+						"• Total Details Qty <b>{0}</b> is <b>less than</b> Bill Qty <b>{1}</b> (Under by <b>{2}</b>)",
+						[total_qty, bill_qty, flt(bill_qty - total_qty, 3)]
+					)
+				);
+			} else if (flt(total_qty, 3) > flt(bill_qty, 3)) {
+				mismatches.push(
+					__(
+						"• Total Details Qty <b>{0}</b> is <b>greater than</b> Bill Qty <b>{1}</b> (Over by <b>{2}</b>)",
+						[total_qty, bill_qty, flt(total_qty - bill_qty, 3)]
+					)
+				);
+			}
+
+			if (flt(bill_qty, 3) > 0 && flt(total_qty, 3) === flt(bill_qty, 3)) {
+				under_quantity = 0;
+			}
+		}
+
+		frm.set_value("under_quantity", under_quantity);
+
+		if (mismatches.length > 0) {
+			frappe.validated = false;
+
+			frappe.confirm(
+				__(
+					"Quantity mismatch detected against <b>Bill Quantity</b> (<b>{0}</b>):<br><br>{1}<br><br>Do you still want to save this document?",
+					[bill_qty, mismatches.join("<br>")]
+				),
+				() => {
+					frm._skip_bill_qty_confirm = true;
+					frm.save();
+				},
+				() => {
+					frappe.show_alert({
+						message: __("Save cancelled due to quantity mismatch."),
+						indicator: "orange"
+					});
+				}
+			);
+		}
+	}
+    
 });
 
 

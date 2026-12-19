@@ -34,6 +34,7 @@
   "daily_production_details",
   "section_break_20",
   "contract_amount",
+  "under_quantity",
   "column_break_26",
   "salary_amount",
   "column_break_28",
@@ -228,11 +229,18 @@
    "fieldname": "is_subcontracted",
    "fieldtype": "Check",
    "label": "Is Subcontracted"
+  },
+  {
+   "default": "0",
+   "fieldname": "under_quantity",
+   "fieldtype": "Check",
+   "label": "Under Quantity",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-15 16:49:16.844639",
+ "modified": "2026-12-19 14:14:06.652390",
  "modified_by": "Administrator",
  "module": "Lt Piece Rate Pay",
  "name": "Daily Production",
